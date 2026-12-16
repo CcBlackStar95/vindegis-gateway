@@ -4,8 +4,8 @@
   <img src="branding/vindegis/vindegis-lockup-compact.svg" alt="Vindegis" width="280" height="252" />
 </p>
 
-Say it **vin - deh - jis** — /vɪnˈdɛdʒɪs/ — which rhymes, more or less, with *in hedges*.
-Three syllables, stress in the middle, no silent letters. Not *vin-dee-jis*, not *vin-day-gis*.
+Say it **vin - dee - jis** — /vɪnˈdiːdʒɪs/.
+Three syllables, stress in the middle, no silent letters.
 
 **Zero-trust service gateway.** *The shield at the crossing.*
 
