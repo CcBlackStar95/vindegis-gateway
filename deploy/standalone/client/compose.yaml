@@ -1,0 +1,41 @@
+name: vindegis-standalone-client
+
+# Local client bridge, run on the user's machine. It opens no inbound port other
+# than loopback and needs only outbound WSS access to the gateway. No webapp.
+# Requires a gateway + tunnel deployment (see ../server/compose.yaml).
+
+services:
+  client:
+    build:
+      context: ../../../client
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-27017}:${LOCAL_PORT:-27017}"
+      # Add one loopback publish per HTTP_SERVICES entry, e.g.
+      # - "127.0.0.1:9200:9200"
+    environment:
+      GATEWAY_WS_URL: ${GATEWAY_WS_URL:?set GATEWAY_WS_URL in .env}
+      GATEWAY_HTTP_URL: ${GATEWAY_HTTP_URL:-}
+      HTTP_SERVICES: ${HTTP_SERVICES:-}
+      KEYCLOAK_TOKEN_URL: ${KEYCLOAK_TOKEN_URL:?set KEYCLOAK_TOKEN_URL in .env}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:?set KEYCLOAK_CLIENT_ID in .env}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      USER_AGENT: ${USER_AGENT:-}
+      # CLIENT_* maps to the bridge's USERNAME/PASSWORD and avoids an ambient
+      # host USERNAME/PASSWORD (Windows always defines USERNAME) overriding it.
+      USERNAME: ${CLIENT_USERNAME:-}
+      PASSWORD: ${CLIENT_PASSWORD:-}
+      ALLOW_PASSWORD_GRANT: ${ALLOW_PASSWORD_GRANT:-}
+      USE_DEVICE_CODE: ${USE_DEVICE_CODE:-}
+      REFRESH_TOKEN: ${REFRESH_TOKEN:-}
+      TOKEN_REFRESH_MARGIN: ${TOKEN_REFRESH_MARGIN:-60}
+      TUNNEL_SERVICES: ${TUNNEL_SERVICES-mongo=27017}
+      LOCAL_BIND: ${LOCAL_BIND:-0.0.0.0}
+      # The container binds 0.0.0.0 internally and publishes on loopback only.
+      ALLOW_NON_LOOPBACK_BIND: ${ALLOW_NON_LOOPBACK_BIND:-1}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

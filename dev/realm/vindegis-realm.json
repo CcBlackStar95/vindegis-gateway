@@ -1,0 +1,172 @@
+{
+  "realm": "vindegis",
+  "enabled": true,
+  "displayName": "Vindegis development",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "eventsEnabled": true,
+  "eventsListeners": ["jboss-logging"],
+  "roles": {
+    "realm": [
+      { "name": "vindegis-admin", "description": "Vindegis panel administrator" },
+      { "name": "vindegis-operator", "description": "Deploy and inspect services" },
+      { "name": "vindegis-viewer", "description": "Read-only panel access" },
+      { "name": "db-tunnel", "description": "Open the protocol-agnostic raw TCP WebSocket tunnel" },
+      { "name": "blazegraph-user", "description": "Use the Blazegraph route" },
+      { "name": "assets-reader", "description": "Read the assets bucket" },
+      { "name": "assets-writer", "description": "Write the assets bucket" },
+      { "name": "svc-assets-read", "description": "Example per-service read role" },
+      { "name": "svc-assets-write", "description": "Example per-service write role" },
+      { "name": "svc-mongo-tunnel", "description": "Open the /tunnel/mongo service" },
+      { "name": "svc-redis-tunnel", "description": "Open the /tunnel/redis service" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "gateway",
+      "name": "Gateway",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-gateway-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": ["http://127.0.0.1:8080/*"],
+      "webOrigins": ["+"]
+    },
+    {
+      "clientId": "vindegis-admin",
+      "name": "Vindegis Console",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:8090/*",
+        "http://127.0.0.1:8090/vindegis/*",
+        "http://127.0.0.1:5173/*",
+        "http://localhost:5173/*",
+        "http://127.0.0.1:8080/*"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:8090",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:8080"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    },
+    {
+      "clientId": "vindegis-cli",
+      "name": "Vindegis CLI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:8765/callback",
+        "http://localhost:8765/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true",
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "vindegis-admin-service",
+      "name": "Vindegis Admin Service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-admin-service-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "email": "admin@example.test",
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["vindegis-admin"],
+      "requiredActions": []
+    },
+    {
+      "username": "operator",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Operator",
+      "email": "operator@example.test",
+      "credentials": [{ "type": "password", "value": "operator", "temporary": false }],
+      "realmRoles": ["vindegis-operator"],
+      "requiredActions": []
+    },
+    {
+      "username": "viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Vera",
+      "lastName": "Viewer",
+      "email": "viewer@example.test",
+      "credentials": [{ "type": "password", "value": "viewer", "temporary": false }],
+      "realmRoles": ["vindegis-viewer"],
+      "requiredActions": []
+    },
+    {
+      "username": "dev",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "User",
+      "email": "dev@example.test",
+      "credentials": [{ "type": "password", "value": "dev", "temporary": false }],
+      "realmRoles": ["vindegis-viewer", "db-tunnel", "assets-reader", "assets-writer",
+                     "svc-mongo-tunnel", "svc-redis-tunnel"],
+      "requiredActions": []
+    },
+    {
+      "username": "service-account-vindegis-admin-service",
+      "enabled": true,
+      "serviceAccountClientId": "vindegis-admin-service",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm",
+          "manage-realm"
+        ]
+      },
+      "requiredActions": []
+    }
+  ]
+}

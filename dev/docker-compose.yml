@@ -1,0 +1,291 @@
+name: vindegis-dev
+
+# Development stack: MinIO (S3), Elasticsearch (HTTP), MongoDB (raw TCP through
+# the WebSocket tunnel) behind the gateway. Auth is disabled (NO_AUTH=true);
+# do not expose this stack.
+
+services:
+  keycloak-init:
+    image: busybox
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /opt/keycloak/data
+        chown -R 1000:1000 /opt/keycloak/data
+        chmod -R u+rwX,g+rwX,o-rwx /opt/keycloak/data
+    volumes:
+      - ./keycloak/data:/opt/keycloak/data
+    restart: "no"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: "http://127.0.0.1:8081"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:8081:8080"  # admin console and OIDC endpoints
+    volumes:
+      - ./keycloak/data:/opt/keycloak/data
+      - ./realm:/opt/keycloak/data/import:ro
+    depends_on:
+      keycloak-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  minio:
+    # Official MinIO images are no longer published to Docker Hub/Quay in this
+    # environment; bitnamilegacy is the archived MinIO 2025.5 image (includes mc).
+    image: bitnamilegacy/minio:latest
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_DEFAULT_BUCKETS: dev-assets
+      MINIO_BROWSER: "on"
+      # Served through the gateway route /minio (strip_prefix=true);
+      # MinIO derives CONSOLE_SUBPATH and the console <base href> from this URL's path.
+      MINIO_BROWSER_REDIRECT_URL: "http://127.0.0.1:8080/minio/"
+    volumes:
+      - minio-data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: bitnamilegacy/minio:latest
+    user: "1001"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+          echo "waiting for minio..."
+          sleep 1
+        done
+        mc mb -p local/dev-assets || true
+        printf 'hello from minio\n' > /tmp/hello.txt
+        mc cp /tmp/hello.txt local/dev-assets/hello.txt
+
+  mongodb:
+    image: mongo:7.0
+    command: ["--bind_ip_all", "--quiet"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  elasticsearch:
+    image: elasticsearch:8.18.8
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.enrollment.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    mem_limit: 1g
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9200'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  tunnel:
+    build: ../tunnel
+    environment:
+      GATEWAY_TUNNEL_SECRET: dev-tunnel-secret
+      TUNNEL_SERVICES: mongo=mongodb:27017
+      TUNNEL_MAP_FILE: /tunnel-config/services.json
+      TUNNEL_PATH_PREFIX: /tunnel
+      TUNNEL_MAX_AGE: "1800"
+      TUNNEL_MAX_PER_IDENTITY: "10"
+    volumes:
+      # written by the backend, watched by the tunnel; never publish this port
+      - ./runtime/tunnel:/tunnel-config:ro
+    networks:
+      - default
+      - vindegis-services
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: vindegis-gateway
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      NO_AUTH: "true"
+      GATEWAY_ROUTES: /etc/gateway/routes.json
+      GATEWAY_UPSTREAM_SECRET: dev-upstream-secret
+      GATEWAY_TUNNEL_SECRET: dev-tunnel-secret
+      # dev stack: allow local /metrics scraping over the published port
+      METRICS_ALLOW_PRIVATE: "true"
+      BACKEND_ENDPOINT: http://minio:9000
+      BACKEND_BUCKET: dev-assets
+      BACKEND_ACCESS_KEY: minioadmin
+      BACKEND_SECRET_KEY: minioadmin
+      AWS_REGION: us-east-1
+      ES_UPSTREAM: http://elasticsearch:9200
+      DB_TUNNEL_UPSTREAM: http://tunnel:8080
+      RATE_LIMIT_RPS: "100"
+      RATE_LIMIT_BURST: "200"
+      NGINX_WORKERS: auto
+    volumes:
+      # the admin backend will mount this directory read-write for apply/rollback
+      - ./runtime/gateway:/etc/gateway:ro
+    networks:
+      - default
+      - vindegis-services
+    depends_on:
+      minio:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+      tunnel:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  webapp-backend:
+    build:
+      context: ../webapp/backend
+    container_name: vindegis-webapp-backend
+    # The dev stack uses host bind mounts and the host Docker socket; the
+    # production image itself runs as the unprivileged vindegis user.
+    user: "0:0"
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - default
+      - vindegis-services
+    volumes:
+      - webapp-data:/app/data
+      - webapp-services:/srv/vindegis/services
+      # same directory the gateway mounts read-only; the panel applies routes
+      # here (write, validate, reload, rollback) through the Docker socket
+      - ./runtime/gateway:/gateway-config:rw
+      - ./runtime/tunnel:/tunnel-config:rw
+      # base stack file for stack-backed service environment overrides
+      - ./docker-compose.yml:/stack/docker-compose.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WEBAPP_ENVIRONMENT: development
+      WEBAPP_DEV: "false"
+      WEBAPP_DB_URL: sqlite:////app/data/webapp.db
+      WEBAPP_SECRET_KEY: dev-only-passphrase
+      WEBAPP_SERVICE_ROOT: /srv/vindegis/services
+      WEBAPP_SERVICE_NETWORK: vindegis-services
+      WEBAPP_GATEWAY_CONTAINER: vindegis-gateway
+      WEBAPP_GATEWAY_ROUTES_PATH: /gateway-config/routes.json
+      WEBAPP_TUNNEL_MAP_PATH: /tunnel-config/services.json
+      WEBAPP_STACK_COMPOSE_FILE: /stack/docker-compose.yml
+      WEBAPP_STACK_PROJECT_DIR: /stack
+      WEBAPP_STACK_PROJECT: vindegis-dev
+      WEBAPP_DOCKER_BINARY: docker
+      WEBAPP_KEYCLOAK_URL: http://keycloak:8080
+      WEBAPP_KEYCLOAK_REALM: vindegis
+      WEBAPP_KEYCLOAK_CLIENT_ID: vindegis-admin
+      WEBAPP_KEYCLOAK_ISSUER: http://127.0.0.1:8081/realms/vindegis
+      WEBAPP_KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/vindegis/protocol/openid-connect/certs
+      WEBAPP_KEYCLOAK_ADMIN_CLIENT_ID: vindegis-admin-service
+      WEBAPP_KEYCLOAK_ADMIN_CLIENT_SECRET: dev-admin-service-secret
+      WEBAPP_PUBLIC_GATEWAY_URL: http://127.0.0.1:8080
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).read()"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+
+  webapp-frontend:
+    build:
+      context: ../webapp
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        VITE_BASE: /vindegis/
+    container_name: vindegis-webapp-frontend
+    ports:
+      - "127.0.0.1:8090:8080"
+    environment:
+      APP_ENV: Development
+      APP_API_BASE: /vindegis/api
+      APP_BASE_PATH: /vindegis/
+      APP_AUTH_URL: http://127.0.0.1:8081
+      APP_REALM: vindegis
+      APP_CLIENT_ID: vindegis-admin
+      APP_AUTH_SCOPE: openid profile email
+      APP_AUTH_REDIRECT_URI: http://127.0.0.1:8090/vindegis/
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      webapp-backend:
+        condition: service_healthy
+
+volumes:
+  minio-data: {}
+  mongo-data: {}
+  es-data: {}
+  webapp-data: {}
+  webapp-services: {}
+
+networks:
+  # shared with the services the panel deploys; the gateway joins it to reach
+  # their upstreams, and the backend uses it for compose service networking
+  vindegis-services:
+    name: vindegis-services

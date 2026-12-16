@@ -1,0 +1,9 @@
+[
+  {
+    "name": "app",
+    "prefix": "/app",
+    "upstream": "http://app:8080",
+    "strip_prefix": true,
+    "roles": ["app-user"]
+  }
+]

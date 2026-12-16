@@ -1,0 +1,305 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly dependency audit (Mondays 06:17 UTC).
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway:
+    name: Gateway suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Gateway suite (default)
+        run: HARDENED=0 WORKERS=auto bash tests/run.sh
+
+      - name: Gateway suite (hardened, 4 workers)
+        run: HARDENED=1 WORKERS=4 bash tests/run.sh
+
+  motor-e2e:
+    name: Motor end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install Motor test dependencies
+        run: python -m pip install -r tests/e2e/motor/requirements.txt
+
+      - name: Run Motor end-to-end suite
+        run: bash tests/e2e/motor/run.sh
+
+  signed-s3:
+    name: Signed S3 end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build gateway image
+        run: docker build -t vindegis:test .
+
+      - name: Run signed S3 smoke test
+        run: SKIP_BUILD=1 bash tests/e2e/s3/run.sh
+
+  client-package:
+    name: Client package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install build tooling
+        run: python -m pip install build twine
+
+      - name: Install client package (editable)
+        run: python -m pip install -e client
+
+      - name: Run client package tests
+        run: python -m unittest discover -s client/tests -v
+
+      - name: Run tunnel target-validation tests
+        run: python -m unittest discover -s tunnel/tests -v
+
+      - name: Build client package
+        run: python -m build client
+
+      - name: Check client package metadata
+        run: python -m twine check client/dist/*
+
+  webapp-backend:
+    name: Webapp backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: webapp/backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: webapp/backend/requirements*.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Run backend tests
+        run: python -m pytest
+
+  webapp-frontend:
+    name: Webapp frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: webapp/frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webapp/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --no-fund
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run frontend unit checks
+        run: npm run test:unit
+
+  webapp-images:
+    name: Webapp images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build backend image
+        run: docker build -t vindegis-webapp-backend:ci webapp/backend
+
+      - name: Import backend app
+        run: docker run --rm --entrypoint python vindegis-webapp-backend:ci -c "import app.main"
+
+      - name: Build prefixed frontend image
+        run: >-
+          docker build
+          -f webapp/docker/frontend.Dockerfile
+          --build-arg VITE_BASE=/vindegis/
+          -t vindegis-webapp-frontend:ci
+          webapp
+
+      - name: Check prefixed bundle and nginx config
+        run: |
+          docker run --rm --entrypoint sh vindegis-webapp-frontend:ci -c \
+            "grep -q '/vindegis/assets/' /usr/share/nginx/html/index.html"
+          docker run --rm --add-host webapp-backend:127.0.0.1 \
+            --entrypoint nginx vindegis-webapp-frontend:ci -t
+
+  standalone-config:
+    name: Standalone compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate gateway-only template
+        run: >-
+          docker compose
+          --env-file deploy/standalone/gateway-only/.env.example
+          -f deploy/standalone/gateway-only/compose.yaml
+          config --quiet
+
+      - name: Validate server template
+        run: >-
+          docker compose
+          --env-file deploy/standalone/server/.env.example
+          -f deploy/standalone/server/compose.yaml
+          config --quiet
+
+      - name: Validate client template
+        run: >-
+          docker compose
+          --env-file deploy/standalone/client/.env.example
+          -f deploy/standalone/client/compose.yaml
+          config --quiet
+
+      - name: Validate panel template
+        run: |
+          cp webapp/.env.example webapp/.env
+          docker compose -f webapp/docker-compose.webapp.yml config --quiet
+          rm -f webapp/.env
+
+
+  topology:
+    name: Topology matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Run local/private topology matrix
+        run: bash tests/topology/run.sh
+
+  security:
+    name: Dependency security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install pip-audit
+        run: python -m pip install --disable-pip-version-check pip-audit
+
+      - name: Audit Python dependencies
+        shell: bash
+        run: |
+          set -uo pipefail
+          failures=0
+          # Transient registry/network errors must not fail the job; findings do.
+          network_re='(Temporary failure in name resolution|Name or service not known|Could not resolve host|Network is unreachable|Connection refused|Connection reset|Connection aborted|Read timed out|ConnectTimeout|ReadTimeout|NewConnectionError|Max retries exceeded|SSLError|CERTIFICATE_VERIFY_FAILED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|503 Server Error|502 Bad Gateway|504 Gateway Timeout)'
+
+          run_audit() {
+            local req="$1"
+            local output rc
+            rc=0
+            output="$(pip-audit -r "$req" 2>&1)" || rc=$?
+            printf '%s\n' "$output"
+            if [ "$rc" -eq 0 ]; then
+              echo "pip-audit: no known vulnerabilities in $req"
+              return 0
+            fi
+            if printf '%s\n' "$output" | grep -Eiq "$network_re"; then
+              echo "::warning title=Dependency audit skipped::pip-audit could not reach the vulnerability database for $req (network error); not treated as a finding."
+              return 0
+            fi
+            echo "::error title=Dependency audit findings::pip-audit reported vulnerabilities for $req (see log above)."
+            failures=$((failures + 1))
+          }
+
+          run_audit webapp/backend/requirements.txt
+          run_audit tunnel/requirements.txt
+          run_audit client/requirements.txt
+          run_audit tests/e2e/motor/requirements.txt
+
+          if [ "$failures" -ne 0 ]; then
+            echo "::error::$failures Python requirement audit(s) reported findings."
+            exit 1
+          fi
+
+      - name: Audit frontend dependencies
+        working-directory: webapp/frontend
+        shell: bash
+        run: |
+          set -uo pipefail
+          network_re='(Temporary failure in name resolution|Name or service not known|Could not resolve host|Network is unreachable|Connection refused|Connection reset|Connection aborted|Read timed out|ConnectTimeout|ReadTimeout|NewConnectionError|Max retries exceeded|SSLError|CERTIFICATE_VERIFY_FAILED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|npm error network|503 Server Error|502 Bad Gateway|504 Gateway Timeout)'
+          rc=0
+          output="$(npm audit --audit-level=high 2>&1)" || rc=$?
+          printf '%s\n' "$output"
+          if [ "$rc" -eq 0 ]; then
+            echo "npm audit: no high or critical vulnerabilities"
+            exit 0
+          fi
+          if printf '%s\n' "$output" | grep -Eiq "$network_re"; then
+            echo "::warning title=Dependency audit skipped::npm audit could not reach the registry (network error); not treated as a finding."
+            exit 0
+          fi
+          echo "::error title=Dependency audit findings::npm audit reported high or critical vulnerabilities."
+          exit 1

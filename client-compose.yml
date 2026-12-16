@@ -1,0 +1,37 @@
+# Vindegis client bridge
+# No credentials are embedded: the bridge signs in through the Keycloak
+# device-code flow. Keep this file out of version control if you change it.
+#
+# Build the image once from the Vindegis repository (this file goes in its
+# root, or set VINDEGIS_CLIENT_SOURCE to the client/ directory):
+#   docker compose up -d --build
+#
+# Local ports default to the service port (privileged ports move to 1024+).
+# Edit the host side if a port is already in use on your machine.
+name: vindegis-client
+
+services:
+  client:
+    image: vindegis-client:latest
+    build:
+      context: ${VINDEGIS_CLIENT_SOURCE:-./client}
+    restart: unless-stopped
+    ports:
+      # apache-age
+      - "127.0.0.1:5455:5455"
+    environment:
+      GATEWAY_WS_URL: "wss://jana-rd.villanova.ai/proxy-gateway/tunnel"
+      KEYCLOAK_TOKEN_URL: "https://jana-rd.villanova.ai/auth/realms/vindegis/protocol/openid-connect/token"
+      KEYCLOAK_CLIENT_ID: "vindegis-client"
+      USE_DEVICE_CODE: "1"
+      TOKEN_REFRESH_MARGIN: "60"
+      TUNNEL_SERVICES: "apache-age=5455"
+      LOCAL_BIND: "0.0.0.0"
+      ALLOW_NON_LOOPBACK_BIND: "1"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

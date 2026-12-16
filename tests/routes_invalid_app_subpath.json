@@ -1,0 +1,11 @@
+[
+  {
+    "name": "badapp",
+    "prefix": "/badapp",
+    "app_subpath": true,
+    "s3": {
+      "endpoint": "http://mock-upstream:9000",
+      "bucket": "testbucket"
+    }
+  }
+]

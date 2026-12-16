@@ -1,0 +1,85 @@
+name: vindegis-panel
+
+services:
+  webapp-backend:
+    build:
+      context: ./backend
+    image: vindegis-webapp-backend:0.1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WEBAPP_ENVIRONMENT: production
+      WEBAPP_DEV: "false"
+      WEBAPP_DB_URL: sqlite:////app/data/webapp.db
+      WEBAPP_SERVICE_ROOT: /srv/vindegis/services
+      WEBAPP_GATEWAY_ROUTES_PATH: /gateway-config/routes.json
+      WEBAPP_TUNNEL_MAP_PATH: /tunnel-config/services.json
+      HOME: /tmp
+    volumes:
+      - ./data:/app/data
+      - ./services:/srv/vindegis/services
+      - ./runtime/gateway:/gateway-config
+      - ./runtime/tunnel:/tunnel-config
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_SOCKET_GID:-0}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).read()"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - panel
+      - services
+
+  webapp-frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        VITE_BASE: /vindegis/
+    image: vindegis-webapp-frontend:0.1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: Production
+      APP_BASE_PATH: /vindegis/
+      APP_API_BASE: /vindegis/api
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      webapp-backend:
+        condition: service_healthy
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - panel
+
+
+networks:
+  panel: {}
+  services:
+    external: true
+    name: ${WEBAPP_SERVICE_NETWORK:-vindegis-services}

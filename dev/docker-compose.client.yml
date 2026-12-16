@@ -1,0 +1,32 @@
+# Dev-only override: local client bridge for MongoDB Compass (and mongosh).
+#
+#   docker compose -f dev/docker-compose.yml -f dev/docker-compose.client.yml up -d --build
+#
+# Compass connects to 127.0.0.1:27030 (Direct Connection, no authentication).
+# The MinIO console is served by the gateway at
+# http://127.0.0.1:8080/minio-console/; there is no direct console tunnel or
+# 9001 listener. MinIO itself publishes no host port.
+# ALLOW_NO_AUTH is correct only because the base dev gateway runs with
+# NO_AUTH=true; use client/README.md and a real token endpoint for anything else.
+
+services:
+  client:
+    build: ../client
+    ports:
+      - "127.0.0.1:27030:27030"
+    environment:
+      GATEWAY_WS_URL: ws://gateway:8080/tunnel
+      TUNNEL_SERVICES: mongo=27030
+      ALLOW_NO_AUTH: "true"
+      LOCAL_BIND: 0.0.0.0
+      LOG_LEVEL: INFO
+    depends_on:
+      gateway:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

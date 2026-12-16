@@ -1,0 +1,56 @@
+# The build needs only: Dockerfile, entrypoint.sh, nginx.conf, routes.lua,
+# lua/, aws_signer.lua, dependencies.lock. Everything else stays out of the
+# context; in particular the test JWTs/tokens must never be sent to the daemon.
+
+# version control and tooling
+.git
+.gitignore
+.gitattributes
+.dockerignore
+.kilo/
+.kilocode/
+internal/
+
+# docs and planning
+*.md
+
+# tests (mocks, fixtures, runners) and their Python artifacts
+tests/
+# the dev stack, the bridges and the admin panel have their own contexts
+dev/
+tunnel/
+client/
+webapp/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# editors and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# logs and local overrides
+*.log
+logs/
+tmp/
+*.tmp
+docker-compose.override.yml

@@ -1,0 +1,61 @@
+[
+  {
+    "name": "signed",
+    "prefix": "/signed",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${BACKEND_ENDPOINT}",
+      "bucket": "s3private",
+      "signing": true,
+      "access_key": "${BACKEND_ACCESS_KEY}",
+      "secret_key": "${BACKEND_SECRET_KEY}",
+      "region": "${AWS_REGION}"
+    }
+  },
+  {
+    "name": "unsigned",
+    "prefix": "/unsigned",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${BACKEND_ENDPOINT}",
+      "bucket": "s3public",
+      "signing": false
+    }
+  },
+  {
+    "name": "presigned",
+    "prefix": "/presigned",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${BACKEND_ENDPOINT}",
+      "bucket": "s3private",
+      "signing": false,
+      "presigned": true
+    }
+  },
+  {
+    "name": "presigned-data",
+    "prefix": "/presigned-data",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${BACKEND_ENDPOINT}",
+      "bucket": "s3private",
+      "signing": false,
+      "presigned": true,
+      "presigned_passthrough": true
+    }
+  },
+  {
+    "name": "badsign",
+    "prefix": "/badsign",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${BACKEND_ENDPOINT}",
+      "bucket": "s3private",
+      "signing": true,
+      "access_key": "wrong-access-key",
+      "secret_key": "wrong-secret-key",
+      "region": "${AWS_REGION}"
+    }
+  }
+]

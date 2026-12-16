@@ -1,0 +1,57 @@
+name: vindegis-standalone-gateway-only
+
+# Gateway only: HTTP/S3/WebSocket-upstream routes with an external Keycloak/OIDC
+# provider. No webapp, no tunnel, no client, no database. TLS is terminated in
+# front of the loopback port; do not expose 8080 directly.
+
+services:
+  gateway:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?set KEYCLOAK_ISSUER in .env}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:?set KEYCLOAK_CLIENT_ID in .env}
+      KEYCLOAK_USER_AGENT: ${KEYCLOAK_USER_AGENT:-}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?set JWT_AUDIENCE in .env}
+      JWT_LEEWAY: ${JWT_LEEWAY:-10}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      SESSION_KEEP_ACCESS_TOKEN: ${SESSION_KEEP_ACCESS_TOKEN:-true}
+      AUTH_DEBUG: ${AUTH_DEBUG:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      GATEWAY_STRICT_STARTUP: "true"
+      GATEWAY_UPSTREAM_SECRET: ${GATEWAY_UPSTREAM_SECRET:-}
+      GATEWAY_TUNNEL_SECRET: ${GATEWAY_TUNNEL_SECRET:-}
+      GATEWAY_PUBLIC_HOST: ${GATEWAY_PUBLIC_HOST:-}
+      GATEWAY_ALLOWED_HOSTS: ${GATEWAY_ALLOWED_HOSTS:-}
+      GATEWAY_BASE_PATH: ${GATEWAY_BASE_PATH:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      KEYCLOAK_PUBLIC_AUTHORIZATION_ENDPOINT: ${KEYCLOAK_PUBLIC_AUTHORIZATION_ENDPOINT:-}
+      KEYCLOAK_PUBLIC_END_SESSION_ENDPOINT: ${KEYCLOAK_PUBLIC_END_SESSION_ENDPOINT:-}
+      KEYCLOAK_PUBLIC_ISSUER: ${KEYCLOAK_PUBLIC_ISSUER:-}
+      TOKEN_INTROSPECTION: ${TOKEN_INTROSPECTION:-false}
+      KEYCLOAK_INTROSPECTION_ENDPOINT: ${KEYCLOAK_INTROSPECTION_ENDPOINT:-}
+      KEYCLOAK_INTROSPECTION_CLIENT_ID: ${KEYCLOAK_INTROSPECTION_CLIENT_ID:-}
+      KEYCLOAK_INTROSPECTION_CLIENT_SECRET: ${KEYCLOAK_INTROSPECTION_CLIENT_SECRET:-}
+      TOKEN_INTROSPECTION_TTL: ${TOKEN_INTROSPECTION_TTL:-10}
+      TOKEN_INTROSPECTION_TIMEOUT_MS: ${TOKEN_INTROSPECTION_TIMEOUT_MS:-500}
+      TOKEN_INTROSPECTION_FAIL_CLOSED: ${TOKEN_INTROSPECTION_FAIL_CLOSED:-false}
+      GATEWAY_ROUTES: /etc/gateway/routes.json
+    volumes:
+      - ./routes.json:/etc/gateway/routes.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

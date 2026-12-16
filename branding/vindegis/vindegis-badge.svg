@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t">
+  <title id="t">Vindegis</title>
+  <defs>
+    <linearGradient id="glowbase" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FCE8C6"/>
+      <stop offset="0.42" stop-color="#FEF4E1"/>
+      <stop offset="0.78" stop-color="#DCEAF6"/>
+      <stop offset="1" stop-color="#C8DEF1"/>
+    </linearGradient>
+    <radialGradient id="core" cx="672" cy="367" r="135" gradientUnits="userSpaceOnUse" gradientTransform="translate(672 367) scale(0.62 1) translate(-672 -367)">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="0.3" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="0.6" stop-color="#FFFBF0" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#FFF6DE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E2E7EE"/>
+      <stop offset="0.12" stop-color="#E2E7EE"/>
+      <stop offset="0.14" stop-color="#CBD3DE"/>
+      <stop offset="0.82" stop-color="#C3CCD9"/>
+      <stop offset="0.84" stop-color="#B0BCCB"/>
+      <stop offset="1" stop-color="#B0BCCB"/>
+    </linearGradient>
+    <clipPath id="ringclip"><rect x="0" y="0" width="1344" height="293.5"/></clipPath>
+    <clipPath id="opening"><path d="M596,482 V305 A76,76 0 0 1 748,305 V482 Z"/></clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="248" fill="#FFFFFF"/>
+  <circle cx="256" cy="256" r="248" fill="none" stroke="#1E2F4A" stroke-width="4"/>
+  <g transform="translate(-371.6 -27.2) scale(0.9346)">
+    <g transform="translate(0 -20)">
+
+  <!-- glowing opening -->
+  <g clip-path="url(#opening)">
+    <rect x="590" y="220" width="164" height="264" fill="url(#glowbase)"/>
+    <rect x="590" y="220" width="164" height="264" fill="url(#core)"/>
+  </g>
+  <path d="M596,482 V305 A76,76 0 0 1 748,305 V482" fill="none" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <!-- voussoir ring -->
+  <g clip-path="url(#ringclip)">
+    <path d="M552,305 A120,120 0 0 1 792,305 L748,305 A76,76 0 0 0 596,305 Z" fill="#D5DCE6"/>
+    <path d="M552,305 A120,120 0 0 1 792,305 L748,305 A76,76 0 0 0 596,305 Z" fill="none" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M613.8,200 L635.2,238.5 M582.8,224.7 L615.5,254.1 M561.5,258.1 L602,275.3 M730.2,200 L708.8,238.5 M761.2,224.7 L728.5,254.1 M782.5,258.1 L742,275.3" fill="none" stroke="#1E2F4A" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <!-- shield (replaces the keystone) -->
+  <g transform="translate(672 233) scale(0.9)" stroke-linejoin="round">
+    <!-- outer shield -->
+    <path d="M0,-75.5 C9,-70.5 20,-65.5 31.6,-63.4 L31.6,-36 C31.6,-16 15,-6 0,0 C-15,-6 -31.6,-16 -31.6,-36 L-31.6,-63.4 C-20,-65.5 -9,-70.5 0,-75.5 Z" fill="#E3E8EF"/>
+    <path d="M0,-75.5 C9,-70.5 20,-65.5 31.6,-63.4 L31.6,-36 C31.6,-16 15,-6 0,0 Z" fill="#C5CFDB"/>
+    <path d="M0,-75.5 C9,-70.5 20,-65.5 31.6,-63.4 L31.6,-36 C31.6,-16 15,-6 0,0 C-15,-6 -31.6,-16 -31.6,-36 L-31.6,-63.4 C-20,-65.5 -9,-70.5 0,-75.5 Z" fill="none" stroke="#1E2F4A" stroke-width="3"/>
+    <!-- inner shield -->
+    <path d="M0,-64 C-8,-60.5 -15,-57.5 -22.6,-55.5 L-22.6,-34 C-22.6,-22 -10,-14 0,-10 Z" fill="#D9DFE8"/>
+    <path d="M0,-64 C8,-60.5 15,-57.5 22.6,-55.5 L22.6,-34 C22.6,-22 10,-14 0,-10 Z" fill="#B4C0CF"/>
+    <path d="M0,-64 C8,-60.5 15,-57.5 22.6,-55.5 L22.6,-34 C22.6,-22 10,-14 0,-10 C-10,-14 -22.6,-22 -22.6,-34 L-22.6,-55.5 C-15,-57.5 -8,-60.5 0,-64 Z" fill="none" stroke="#1E2F4A" stroke-width="2.6"/>
+  </g>
+
+  <!-- left column -->
+  <rect x="552" y="318.5" width="44" height="135.1" fill="url(#shaft)" stroke="#1E2F4A" stroke-width="2.5"/>
+  <polygon points="552,453.6 596,453.6 600,464.7 548,464.7" fill="#C3CDDA" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="544" y="464.7" width="60" height="15.7" fill="#D2D9E3" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="546.5" y="467.5" width="9.5" height="10.3" fill="#E6EBF1"/>
+  <polygon points="548,307.4 600,307.4 596,318.5 552,318.5" fill="#C3CDDA" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="544" y="293.5" width="60" height="13.9" fill="#D2D9E3" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="546.5" y="296" width="9.5" height="9" fill="#E6EBF1"/>
+  <!-- right column -->
+  <rect x="748" y="318.5" width="44" height="135.1" fill="url(#shaft)" stroke="#1E2F4A" stroke-width="2.5"/>
+  <polygon points="792,453.6 748,453.6 744,464.7 796,464.7" fill="#C3CDDA" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="740" y="464.7" width="60" height="15.7" fill="#D2D9E3" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="788" y="467.5" width="9.5" height="10.3" fill="#E6EBF1"/>
+  <polygon points="796,307.4 744,307.4 748,318.5 792,318.5" fill="#C3CDDA" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="740" y="293.5" width="60" height="13.9" fill="#D2D9E3" stroke="#1E2F4A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="788" y="296" width="9.5" height="9" fill="#E6EBF1"/>
+
+  <!-- slash and dots -->
+  <line x1="566" y1="406.5" x2="582.3" y2="369" stroke="#1E2F4A" stroke-width="5.6"/>
+  <circle cx="770" cy="379.5" r="4.6" fill="#1E2F4A"/>
+  <circle cx="770" cy="399.7" r="4.6" fill="#1E2F4A"/>
+
+  <!-- ground line -->
+  <line x1="522" y1="482" x2="822" y2="482" stroke="#1E2F4A" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- wordmark (outlined text) -->
+  </g>
+  </g>
+</svg>

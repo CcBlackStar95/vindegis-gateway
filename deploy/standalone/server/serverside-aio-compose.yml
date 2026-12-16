@@ -1,0 +1,263 @@
+name: vindegis-standalone-aio
+
+# All-in-one server-side stack: gateway + server tunnel + admin panel
+# (FastAPI backend and the built SPA). Keycloak/OIDC is external.
+#
+# The panel mounts the Docker socket and is root-equivalent; publish only the
+# loopback ports and terminate TLS in a reverse proxy in front of them.
+#
+# Setup, from the repository root:
+#   cp deploy/standalone/server/.env.example deploy/standalone/server/.env
+#   # edit .env: Keycloak, all secrets, panel URL and the client ids
+#   docker network create vindegis-services   # once; use sudo if your docker
+#                                             # commands need it
+#   docker compose -f deploy/standalone/server/serverside-aio-compose.yml up -d --build
+#
+# The one-shot init service creates ./data, ./services and ./runtime, gives the
+# panel UID 10001 ownership, and seeds runtime/gateway/routes.json from
+# routes.json when it is missing. The panel then owns that writable copy via
+# /gateway-config and keeps a .managed sidecar next to it.
+
+services:
+  init:
+    image: busybox
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        mkdir -p /runtime/gateway /runtime/tunnel /data /services
+        chown -R 10001:10001 /runtime /data /services
+        chmod 0700 /data /services
+        chmod 0755 /runtime /runtime/tunnel
+        chmod 0750 /runtime/gateway
+        if [ ! -f /runtime/gateway/routes.json ]; then
+          cp /seed/routes.json /runtime/gateway/routes.json
+          chown 10001:10001 /runtime/gateway/routes.json
+          chmod 0640 /runtime/gateway/routes.json
+        fi
+    volumes:
+      - ./runtime:/runtime
+      - ./data:/data
+      - ./services:/services
+      - ./routes.json:/seed/routes.json:ro
+    restart: "no"
+
+  tunnel:
+    build:
+      context: ../../../tunnel
+    container_name: vindegis-tunnel
+    restart: unless-stopped
+    environment:
+      GATEWAY_TUNNEL_SECRET: ${GATEWAY_TUNNEL_SECRET:?set GATEWAY_TUNNEL_SECRET in .env}
+      GATEWAY_STRICT_STARTUP: "true"
+      TUNNEL_ENFORCE_TOKEN_EXP: ${TUNNEL_ENFORCE_TOKEN_EXP:-}
+      TUNNEL_SERVICES: ${TUNNEL_SERVICES:?set TUNNEL_SERVICES in .env}
+      TUNNEL_MAP_FILE: /tunnel-config/services.json
+      TUNNEL_ALLOW_HOST_TARGETS: ${TUNNEL_ALLOW_HOST_TARGETS:-false}
+      TUNNEL_PATH_PREFIX: ${TUNNEL_PATH_PREFIX:-/tunnel}
+      TUNNEL_MAX_AGE: ${TUNNEL_MAX_AGE:-1800}
+      TUNNEL_MAX_PER_IDENTITY: ${TUNNEL_MAX_PER_IDENTITY:-10}
+    volumes:
+      - ./runtime/tunnel:/tunnel-config:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      - vindegis-services
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  gateway:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    container_name: vindegis-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    environment:
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?set KEYCLOAK_ISSUER in .env}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:?set KEYCLOAK_CLIENT_ID in .env}
+      KEYCLOAK_USER_AGENT: ${KEYCLOAK_USER_AGENT:-}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?set JWT_AUDIENCE in .env}
+      JWT_LEEWAY: ${JWT_LEEWAY:-10}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      SESSION_KEEP_ACCESS_TOKEN: ${SESSION_KEEP_ACCESS_TOKEN:-true}
+      AUTH_DEBUG: ${AUTH_DEBUG:-false}
+      GATEWAY_UPSTREAM_SECRET: ${GATEWAY_UPSTREAM_SECRET:?set GATEWAY_UPSTREAM_SECRET in .env}
+      GATEWAY_TUNNEL_SECRET: ${GATEWAY_TUNNEL_SECRET:?set GATEWAY_TUNNEL_SECRET in .env}
+      METRICS_ALLOW_PRIVATE: ${METRICS_ALLOW_PRIVATE:-}
+      METRICS_ALLOW_CIDRS: ${METRICS_ALLOW_CIDRS:-}
+      GATEWAY_PUBLIC_HOST: ${GATEWAY_PUBLIC_HOST:-}
+      GATEWAY_ALLOWED_HOSTS: ${GATEWAY_ALLOWED_HOSTS:-}
+      GATEWAY_BASE_PATH: ${GATEWAY_BASE_PATH:-}
+      GATEWAY_STRICT_STARTUP: "true"
+      TUNNEL_SERVICE_ROLE: ${TUNNEL_SERVICE_ROLE:-svc-%s-tunnel}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      KEYCLOAK_PUBLIC_AUTHORIZATION_ENDPOINT: ${KEYCLOAK_PUBLIC_AUTHORIZATION_ENDPOINT:-}
+      KEYCLOAK_PUBLIC_END_SESSION_ENDPOINT: ${KEYCLOAK_PUBLIC_END_SESSION_ENDPOINT:-}
+      KEYCLOAK_PUBLIC_ISSUER: ${KEYCLOAK_PUBLIC_ISSUER:-}
+      TOKEN_INTROSPECTION: ${TOKEN_INTROSPECTION:-false}
+      KEYCLOAK_INTROSPECTION_ENDPOINT: ${KEYCLOAK_INTROSPECTION_ENDPOINT:-}
+      KEYCLOAK_INTROSPECTION_CLIENT_ID: ${KEYCLOAK_INTROSPECTION_CLIENT_ID:-}
+      KEYCLOAK_INTROSPECTION_CLIENT_SECRET: ${KEYCLOAK_INTROSPECTION_CLIENT_SECRET:-}
+      TOKEN_INTROSPECTION_TTL: ${TOKEN_INTROSPECTION_TTL:-10}
+      TOKEN_INTROSPECTION_TIMEOUT_MS: ${TOKEN_INTROSPECTION_TIMEOUT_MS:-500}
+      TOKEN_INTROSPECTION_FAIL_CLOSED: ${TOKEN_INTROSPECTION_FAIL_CLOSED:-false}
+      GATEWAY_ROUTES: /etc/gateway/routes.json
+    volumes:
+      - ./runtime/gateway:/etc/gateway:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # read the panel-managed routes file (0640, group 10001) as `nobody`
+    group_add:
+      - "10001"
+    networks:
+      - default
+      - vindegis-services
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      tunnel:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,mode=1777,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  webapp-backend:
+    build:
+      context: ../../../webapp/backend
+    container_name: vindegis-webapp-backend
+    restart: unless-stopped
+    environment:
+      WEBAPP_ENVIRONMENT: production
+      WEBAPP_DEV: "false"
+      WEBAPP_DB_URL: sqlite:////app/data/webapp.db
+      WEBAPP_SECRET_KEY: ${WEBAPP_SECRET_KEY:?set WEBAPP_SECRET_KEY in .env}
+      WEBAPP_SECRET_KEY_PREVIOUS: ${WEBAPP_SECRET_KEY_PREVIOUS:-}
+      WEBAPP_GATEWAY_ROUTES_MODE: ${WEBAPP_GATEWAY_ROUTES_MODE:-0640}
+      WEBAPP_DOCKER_REQUIRED: "true"
+      WEBAPP_KEYCLOAK_URL: ${WEBAPP_KEYCLOAK_URL:?set WEBAPP_KEYCLOAK_URL in .env}
+      WEBAPP_CLIENT_GATEWAY_WS_URL: ${WEBAPP_CLIENT_GATEWAY_WS_URL:-}
+      WEBAPP_CLIENT_TOKEN_URL: ${WEBAPP_CLIENT_TOKEN_URL:-}
+      WEBAPP_CLIENT_KEYCLOAK_ID: ${WEBAPP_CLIENT_KEYCLOAK_ID:-vindegis-cli}
+      WEBAPP_PUBLIC_GATEWAY_URL: ${WEBAPP_PUBLIC_GATEWAY_URL:-}
+      WEBAPP_KEYCLOAK_REALM: ${WEBAPP_KEYCLOAK_REALM:-vindegis}
+      WEBAPP_KEYCLOAK_CLIENT_ID: ${WEBAPP_KEYCLOAK_CLIENT_ID:-vindegis-admin}
+      WEBAPP_KEYCLOAK_ISSUER: ${WEBAPP_KEYCLOAK_ISSUER:-}
+      WEBAPP_KEYCLOAK_JWKS_URL: ${WEBAPP_KEYCLOAK_JWKS_URL:-}
+      WEBAPP_KEYCLOAK_USER_AGENT: ${WEBAPP_KEYCLOAK_USER_AGENT:-}
+      WEBAPP_KEYCLOAK_AUDIENCE: ${WEBAPP_KEYCLOAK_AUDIENCE:-}
+      WEBAPP_KEYCLOAK_ADMIN_CLIENT_ID: ${WEBAPP_KEYCLOAK_ADMIN_CLIENT_ID:-vindegis-admin-service}
+      WEBAPP_KEYCLOAK_ADMIN_CLIENT_SECRET: ${WEBAPP_KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      WEBAPP_KEYCLOAK_ADMIN_VERIFY_TLS: ${WEBAPP_KEYCLOAK_ADMIN_VERIFY_TLS:-true}
+      WEBAPP_SERVICE_ROOT: /srv/vindegis/services
+      WEBAPP_SERVICE_NETWORK: ${WEBAPP_SERVICE_NETWORK:-vindegis-services}
+      WEBAPP_GATEWAY_CONTAINER: vindegis-gateway
+      WEBAPP_GATEWAY_ROUTES_PATH: /gateway-config/routes.json
+      WEBAPP_TUNNEL_MAP_PATH: /tunnel-config/services.json
+      WEBAPP_TUNNEL_ALLOW_HOST_TARGETS: ${TUNNEL_ALLOW_HOST_TARGETS:-false}
+      WEBAPP_DOCKER_BINARY: docker
+      HOME: /tmp
+    volumes:
+      - ./data:/app/data
+      - ./services:/srv/vindegis/services
+      - ./runtime/gateway:/gateway-config
+      - ./runtime/tunnel:/tunnel-config
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_SOCKET_GID:-0}"
+    networks:
+      - default
+      - vindegis-services
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).read()"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  webapp-frontend:
+    build:
+      context: ../../../webapp
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        VITE_BASE: /vindegis/
+    container_name: vindegis-webapp-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PANEL_PORT:-8090}:8080"
+    environment:
+      APP_ENV: Production
+      APP_BASE_PATH: /vindegis/
+      APP_API_BASE: /vindegis/api
+      APP_AUTH_URL: ${APP_AUTH_URL:?set APP_AUTH_URL in .env}
+      APP_REALM: ${APP_REALM:-vindegis}
+      APP_CLIENT_ID: ${APP_CLIENT_ID:-vindegis-admin}
+      APP_AUTH_SCOPE: ${APP_AUTH_SCOPE:-openid profile email}
+      APP_AUTH_REDIRECT_URI: ${APP_AUTH_REDIRECT_URI:?set APP_AUTH_REDIRECT_URI in .env}
+    networks:
+      - default
+    depends_on:
+      webapp-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  vindegis-services:
+    external: true
+    name: ${WEBAPP_SERVICE_NETWORK:-vindegis-services}

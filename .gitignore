@@ -1,0 +1,73 @@
+# --- Secrets and local configuration ---------------------------------------
+# Never commit real credentials. Only templates belong in the repository.
+.env
+.env.*
+!.env.example
+# Dev-server defaults only; keep other local env files ignored.
+!webapp/frontend/.env.development
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# --- Python (test harness) ---------------------------------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+node_modules/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+webapp/backend/data/
+webapp/data/
+webapp/services/
+webapp/runtime/
+dev/runtime/gateway/routes.json
+dev/runtime/gateway/*.bak
+dev/runtime/gateway/routes.json.managed
+dev/runtime/gateway/routes.json.managed.bak
+dev/runtime/gateway/*.tmp.*
+dev/runtime/tunnel/services.json
+dev/runtime/tunnel/*.tmp
+deploy/standalone/server/data/
+deploy/standalone/server/services/
+deploy/standalone/server/runtime/
+
+# --- Logs and local artifacts ------------------------------------------------
+*.log
+logs/
+tmp/
+*.tmp
+
+# --- Docker / local overrides ------------------------------------------------
+docker-compose.override.yml
+dev/keycloak/data/
+
+# --- Private planning, agent state, local databases --------------------------
+internal/
+.kilo/
+.kilocode/
+*.mv.db
+*.trace.db
+
+# --- Editors and OS files ----------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini

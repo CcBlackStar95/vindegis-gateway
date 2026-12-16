@@ -1,0 +1,8 @@
+[
+  {
+    "name": "missingenv",
+    "prefix": "/missingenv",
+    "upstream": "${JSON_MISSING_VAR}",
+    "allow_all_authenticated": true
+  }
+]

@@ -1,0 +1,83 @@
+:root {
+  color-scheme: light;
+
+  --paper: #f7f9fc;
+  --surface: #ffffff;
+  --surface-2: #eef3f8;
+  --ink: #0f1a33;
+  --ink-2: #46536b;
+  --ink-3: #5c6b84;
+  --line: #d5dce6;
+  --line-strong: #c3cdda;
+
+  --accent: #1e2f4a;
+  --accent-hover: #152238;
+  --accent-soft: #dceaf6;
+  --accent-ink: #f7faff;
+  --accent-rail: #8fb3d9;
+
+  --rail: #0f1a33;
+  --rail-2: #17233a;
+  --rail-ink: #f4f1e8;
+  --rail-muted: #a9b6c9;
+
+  --ok: #2e7d5b;
+  --warn: #96671d;
+  --err: #973b31;
+  --danger-soft: #fbedea;
+  --row-hover: rgba(30, 47, 74, 0.045);
+
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius: 3px;
+  --radius-lg: 5px;
+  --shadow-pop: 0 10px 30px rgba(15, 26, 51, 0.12);
+  --scrollbar-thumb: rgba(70, 83, 107, 0.38);
+  --scrollbar-thumb-hover: rgba(70, 83, 107, 0.66);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 40px;
+  --space-8: 48px;
+
+  --rail-w: 224px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #0b111a;
+  --surface: #121a28;
+  --surface-2: #182236;
+  --ink: #e8edf5;
+  --ink-2: #a9b6c9;
+  --ink-3: #8b99af;
+  --line: #243149;
+  --line-strong: #33425e;
+
+  --accent: #8fb3d9;
+  --accent-hover: #a9c7e8;
+  --accent-soft: #1b2a42;
+  --accent-ink: #0b111a;
+  --accent-rail: #8fb3d9;
+
+  --rail: #080d15;
+  --rail-2: #101827;
+  --rail-ink: #e8edf5;
+  --rail-muted: #8a99af;
+
+  --ok: #6fb58c;
+  --warn: #c99a4e;
+  --err: #d0786c;
+  --danger-soft: #2a1d22;
+  --row-hover: rgba(143, 179, 217, 0.08);
+
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --scrollbar-thumb: rgba(232, 237, 245, 0.28);
+  --scrollbar-thumb-hover: rgba(232, 237, 245, 0.52);
+}

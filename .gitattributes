@@ -1,0 +1,5 @@
+# Linux/container scripts must keep LF even on Windows checkouts.
+*.sh text eol=lf
+
+# The dependency lock is diffed inside the Docker build.
+dependencies.lock text eol=lf

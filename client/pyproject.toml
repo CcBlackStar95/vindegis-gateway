@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vindegis-client"
+dynamic = ["version"]
+description = "Local HTTPS/WebSocket and TCP bridge for Vindegis services"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["websockets>=17.4,<18"]
+
+[project.scripts]
+vindegis-client = "vindegis_client.cli:main"
+
+[tool.setuptools]
+packages = ["vindegis_client"]
+
+[tool.setuptools.dynamic]
+version = {attr = "vindegis_client.__version__"}

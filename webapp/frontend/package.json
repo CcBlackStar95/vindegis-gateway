@@ -1,0 +1,31 @@
+{
+  "name": "vindegis-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:unit": "node tests/log-xss.mjs && node tests/endpoint-url.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@lucide/vue": "1.82.0",
+    "axios": "1.21.1",
+    "keycloak-js": "26.2.5",
+    "pinia": "4.1.0",
+    "vue": "3.5.46",
+    "vue-i18n": "11.4.24",
+    "vue-router": "5.5.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@vitejs/plugin-vue": "6.0.11",
+    "sass": "1.108.2",
+    "vite": "8.4.0"
+  }
+}

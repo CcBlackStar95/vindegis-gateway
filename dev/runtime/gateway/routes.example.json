@@ -1,0 +1,33 @@
+[
+  {
+    "name": "assets",
+    "prefix": "/assets",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${BACKEND_ENDPOINT}",
+      "bucket": "${BACKEND_BUCKET}",
+      "signing": true,
+      "access_key": "${BACKEND_ACCESS_KEY}",
+      "secret_key": "${BACKEND_SECRET_KEY}",
+      "region": "${AWS_REGION}"
+    }
+  },
+  {
+    "name": "es",
+    "prefix": "/es",
+    "upstream": "${ES_UPSTREAM}",
+    "strip_prefix": true,
+    "allow_all_authenticated": true
+  },
+  {
+    "name": "tunnel",
+    "prefix": "/tunnel",
+    "ws_upstream": "${DB_TUNNEL_UPSTREAM}",
+    "profile": "stream",
+    "tunnel": true,
+    "roles": [
+      "db-tunnel"
+    ],
+    "service_role": "svc-%s-tunnel"
+  }
+]

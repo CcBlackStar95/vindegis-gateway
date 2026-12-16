@@ -1,0 +1,121 @@
+name: vindegis-motor-e2e
+
+# Real MongoDB + Motor through the full chain
+#   Motor -> client bridge -> gateway -> tunnel -> mongod
+#
+# Everything runs on the compose default network. Only the gateway (for the
+# negative WebSocket test) and the client's loopback MongoDB listener are
+# published on the host. The tunnel is configured with TUNNEL_MAX_AGE=3 so the
+# reconnect test does not wait for the production 30 minute default.
+
+services:
+  mock-oidc:
+    image: python:3.13-alpine
+    command: ["python", "/tests/mock_oidc.py"]
+    volumes:
+      - ../..:/tests:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 3s
+
+  mongodb:
+    image: mongo:7.0
+    command: ["--bind_ip_all", "--quiet"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  tunnel:
+    build:
+      context: ../../../tunnel
+    environment:
+      GATEWAY_TUNNEL_SECRET: test-tunnel-secret
+      TUNNEL_SERVICES: mongo=mongodb:27017
+      TUNNEL_PATH_PREFIX: /tunnel
+      TUNNEL_MAX_AGE: "3"
+      TUNNEL_MAX_PER_IDENTITY: "10"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 3s
+
+  gateway:
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-18080}:8080"
+    environment:
+      KEYCLOAK_ISSUER: http://mock-oidc:8080
+      KEYCLOAK_CLIENT_ID: gateway
+      JWT_AUDIENCE: gateway
+      SESSION_SECRET: test-session-secret
+      GATEWAY_UPSTREAM_SECRET: test-upstream-secret
+      GATEWAY_TUNNEL_SECRET: test-tunnel-secret
+      COOKIE_SECURE: "false"
+      GATEWAY_ROUTES: /etc/gateway/routes.lua
+      ACCOUNT_RATE_LIMIT_RPS: "1000"
+      RATE_LIMIT_RPS: "1000"
+      RATE_LIMIT_BURST: "1000"
+    volumes:
+      - ./routes.lua:/etc/gateway/routes.lua:ro
+    depends_on:
+      mock-oidc:
+        condition: service_healthy
+      tunnel:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  client:
+    build:
+      context: ../../../client
+    ports:
+      - "127.0.0.1:${MOTOR_PORT:-27018}:27017"
+    environment:
+      GATEWAY_WS_URL: ws://gateway:8080/tunnel
+      TUNNEL_SERVICES: mongo=27017
+      KEYCLOAK_TOKEN_URL: http://mock-oidc:8080/token
+      KEYCLOAK_CLIENT_ID: gateway
+      USERNAME: alice
+      PASSWORD: test
+      ALLOW_PASSWORD_GRANT: "1"
+      ALLOW_INSECURE_TRANSPORT: "1"
+      LOCAL_BIND: 0.0.0.0
+      ALLOW_NON_LOOPBACK_BIND: "1"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; s = socket.create_connection(('127.0.0.1', 27017), 2); s.close()"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s

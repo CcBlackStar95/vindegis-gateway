@@ -1,0 +1,13 @@
+# Frontend image context (webapp/): only docker/ and frontend/ are needed.
+backend/
+.git/
+.github/
+**/node_modules/
+frontend/dist/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+*.md
+.env
+.env.*
+*.log

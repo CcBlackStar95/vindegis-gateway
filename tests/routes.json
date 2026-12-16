@@ -1,0 +1,21 @@
+[
+  {
+    "name": "jsonecho",
+    "prefix": "/json",
+    "upstream": "${JSON_UPSTREAM}",
+    "allow_all_authenticated": true
+  },
+  {
+    "name": "jsonassets",
+    "prefix": "/json-assets",
+    "allow_all_authenticated": true,
+    "s3": {
+      "endpoint": "${JSON_S3_ENDPOINT}",
+      "bucket": "${JSON_S3_BUCKET}",
+      "signing": true,
+      "access_key": "${JSON_S3_ACCESS_KEY}",
+      "secret_key": "${JSON_S3_SECRET_KEY}",
+      "region": "us-east-1"
+    }
+  }
+]

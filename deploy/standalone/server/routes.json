@@ -1,0 +1,11 @@
+[
+  {
+    "name": "tunnel",
+    "prefix": "/tunnel",
+    "ws_upstream": "http://tunnel:8080",
+    "profile": "stream",
+    "tunnel": true,
+    "roles": ["db-tunnel"],
+    "service_role": "${TUNNEL_SERVICE_ROLE}"
+  }
+]
